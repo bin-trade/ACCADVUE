@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ACCAD PERCEPTION — Dashboard</title>
+<meta name="theme-color" content="#13294b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="../shared/app.css">
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="brand"><img src="../shared/assets/logo-accad.png" alt="" width="42" height="42"><div><strong>ACCAD PERCEPTION — Dashboard</strong><small id="updated">Chargement…</small></div></div>
+  <div class="chips"><button id="btn-refresh" class="secondary small" type="button">Actualiser</button></div>
+</header>
+<div id="live" class="sr-only" aria-live="polite"></div>
+<div class="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" aria-selected="true" data-view="synthese">Vue d’ensemble</button>
+  <button role="tab" aria-selected="false" data-view="operations">Opérations</button>
+  <button role="tab" aria-selected="false" data-view="agences">Agences</button>
+  <button role="tab" aria-selected="false" data-view="recus">Reçus</button>
+  <button role="tab" aria-selected="false" data-view="tarifs">Types et tarifs</button>
+  <button role="tab" aria-selected="false" data-view="controle">Synchronisation</button>
+</div>
+<main class="wide">
+  <div id="error" class="alert alert-error" hidden></div>
+  <section class="card" id="filters" aria-label="Filtres">
+    <div class="filters">
+      <div><label for="f-from">Du</label><input id="f-from" type="date"></div>
+      <div><label for="f-to">Au</label><input id="f-to" type="date"></div>
+      <div><label for="f-agence">Agence</label><select id="f-agence"><option value="">Toutes</option></select></div>
+      <div><label for="f-type">Type de dossier</label><select id="f-type"><option value="">Tous</option></select></div>
+      <div class="f-reset"><button id="f-reset" class="secondary" type="button">Réinitialiser</button></div>
+    </div>
+    <small class="muted">Les filtres portent sur la date de perception. Les totaux ne comptent que les opérations confirmées ; les opérations à contrôler sont comptées à part.</small>
+  </section>
+
+  <section id="view-synthese" role="tabpanel"></section>
+  <section id="view-operations" role="tabpanel" hidden></section>
+  <section id="view-agences" role="tabpanel" hidden></section>
+  <section id="view-recus" role="tabpanel" hidden></section>
+  <section id="view-tarifs" role="tabpanel" hidden></section>
+  <section id="view-controle" role="tabpanel" hidden></section>
+</main>
+<dialog id="dlg"><div id="dlg-body"></div><div class="row"><button id="dlg-close" type="button" class="secondary">Fermer</button></div></dialog>
+<div id="toasts" aria-live="polite"></div>
+<script src="../shared/config.js"></script>
+<script src="../shared/core.js"></script>
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+</script>
+</body>
+</html>
