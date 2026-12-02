@@ -11,19 +11,26 @@
 <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
-<header class="app-header">
-  <div class="brand"><img src="shared/assets/logo-accad.png" alt="" width="42" height="42"><div><strong>ACCAD PERCEPTION — Dashboard</strong><small id="updated">Chargement…</small></div></div>
-  <div class="chips"><button id="btn-refresh" class="secondary small" type="button">Actualiser</button></div>
+<div class="dashboard-shell">
+<aside class="dashboard-sidebar" aria-label="Navigation principale">
+  <div class="sidebar-brand"><img src="shared/assets/logo-accad.png" alt="" width="48" height="48"><div><strong>ACCAD</strong><small>Perception</small></div></div>
+  <div class="sidebar-caption">Supervision</div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" aria-selected="true" data-view="synthese"><span>Vue d’ensemble</span><small>Indicateurs et activité</small></button>
+    <button role="tab" aria-selected="false" data-view="operations"><span>Opérations</span><small>Registre des perceptions</small></button>
+    <button role="tab" aria-selected="false" data-view="agences"><span>Agences</span><small>Agences enregistrées</small></button>
+    <button role="tab" aria-selected="false" data-view="recus"><span>Reçus</span><small>Reçus et contrôles</small></button>
+    <button role="tab" aria-selected="false" data-view="tarifs"><span>Types et tarifs</span><small>Référentiels de perception</small></button>
+    <button role="tab" aria-selected="false" data-view="controle"><span>Synchronisation</span><small>État et cohérence</small></button>
+  </nav>
+  <div class="sidebar-footer">Tableau de supervision<br><span>Version opérationnelle</span></div>
+</aside>
+<div class="dashboard-content">
+<header class="dashboard-topbar">
+  <div><p class="eyebrow">ACCAD PERCEPTION / SUPERVISION</p><h1>Tableau de bord</h1><small id="updated">Chargement…</small></div>
+  <div class="chips"><span id="next-sync" class="chip info" aria-live="polite">Prochaine synchro : —</span><button id="btn-refresh" class="secondary small" type="button">Actualiser</button><button id="btn-theme" class="secondary small" type="button">Mode sombre</button></div>
 </header>
 <div id="live" class="sr-only" aria-live="polite"></div>
-<div class="tabs" role="tablist" aria-label="Sections">
-  <button role="tab" aria-selected="true" data-view="synthese">Vue d’ensemble</button>
-  <button role="tab" aria-selected="false" data-view="operations">Opérations</button>
-  <button role="tab" aria-selected="false" data-view="agences">Agences</button>
-  <button role="tab" aria-selected="false" data-view="recus">Reçus</button>
-  <button role="tab" aria-selected="false" data-view="tarifs">Types et tarifs</button>
-  <button role="tab" aria-selected="false" data-view="controle">Synchronisation</button>
-</div>
 <main class="wide">
   <div id="error" class="alert alert-error" hidden></div>
   <section class="card" id="filters" aria-label="Filtres">
@@ -44,6 +51,8 @@
   <section id="view-tarifs" role="tabpanel" hidden></section>
   <section id="view-controle" role="tabpanel" hidden></section>
 </main>
+</div>
+</div>
 <dialog id="dlg"><div id="dlg-body"></div><div class="row"><button id="dlg-close" type="button" class="secondary">Fermer</button></div></dialog>
 <div id="toasts" aria-live="polite"></div>
 <script src="shared/config.js"></script>

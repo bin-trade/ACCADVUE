@@ -120,25 +120,47 @@
     if (op.statut && op.statut !== 'VALIDE') r.push('Opération signalée à contrôler (' + (op.statut === 'DOUBLON_A_VERIFIER' ? 'doublon possible' : 'tarif différent') + ').');
     return r;
   }
+  function qrReasons(op, qr) {
+    if (!qr || !op) return [];
+    return A.up(op.empreinte) === qr.fingerprint ? [] : ['L’empreinte du QR ne correspond pas à celle du reçu.'];
+  }
 
   /**
    * Consultation d'un reçu — n'écrit jamais d'opération.
    * En ligne : interroge le serveur. Sans réseau (ou échec réseau) : s'appuie sur la copie locale et le DIT clairement (source: COPIE_LOCALE + date de copie).
    */
-  A.lookupReceipt = async function (refText) {
-    const ref = A.parseRef(refText);
+  A.lookupReceipt = async function (refText, options) {
+    options = options || {};
+    const qr = A.parseQrPayload(refText);
+    const ref = qr ? qr.ref : A.parseRef(refText);
+    if (options.scanned && !qr) return { etat: 'ILLISIBLE', reason: 'Ce QR ne provient pas du système ACCAD PERCEPTION.' };
     if (!ref) return { etat: 'ILLISIBLE', reason: 'Ce code n’est pas une référence de reçu ACCAD PERCEPTION.' };
-    if (A.net.online && A.configured()) {
-      try { const d = await A.api('receipt.lookup', { ref }); return Object.assign({ ref, source: 'EN_LIGNE', checkedAt: Date.now() }, d); }
-      catch (e) { if (!e.network && !e.transient) throw e; }
-    }
     const copy = await A.db.kvGet('opsCopy');
     const op = await A.db.get('ops', ref);
-    const base = { ref, source: 'COPIE_LOCALE', copyAt: copy ? copy.pulledAt : null, checkedAt: Date.now() };
-    if (!copy) return Object.assign(base, { etat: 'INDISPONIBLE', reason: 'Aucune copie locale n’est disponible. Connectez-vous au moins une fois pour synchroniser.' });
-    if (!op) return Object.assign(base, { etat: 'INTROUVABLE', reason: 'Reçu introuvable dans la copie locale. Un reçu très récent peut ne pas y figurer : ce résultat n’est pas une preuve en temps réel.' });
-    const reasons = reasonsFor(op);
-    return Object.assign(base, { etat: reasons.length ? 'NON_CONFORME' : 'VALIDE', raisons: reasons, operation: op });
+    const checkedAt = Date.now();
+    const copyAt = copy ? Number(copy.pulledAt || 0) : 0;
+    const knownAt = op && Number(op.__localCheckedAt || 0) > copyAt ? Number(op.__localCheckedAt) : copyAt;
+    const needsServer = Boolean(qr && qr.issuedAt > knownAt) || !op;
+    const base = { ref, source: 'COPIE_LOCALE', copyAt: copyAt || null, checkedAt, qrIssuedAt: qr ? qr.issuedAt : null };
+    if (!needsServer && op) {
+      const reasons = reasonsFor(op).concat(qrReasons(op, qr));
+      return Object.assign(base, { etat: reasons.length ? 'NON_CONFORME' : 'VALIDE', raisons: reasons, operation: op, decision: 'CACHE_LOCAL' });
+    }
+    if (A.net.online && A.configured()) {
+      try {
+        const d = await A.api('receipt.lookup', { ref });
+        if (d.operation) await A.db.put('ops', Object.assign({}, d.operation, { __localCheckedAt: checkedAt }));
+        const updated = await A.db.all('ops');
+        await A.db.kvSet('opsCopy', Object.assign({}, copy || {}, { count: updated.length, lastLookupAt: checkedAt }));
+        if (d.operation && qrReasons(d.operation, qr).length) return Object.assign({}, d, { etat: 'NON_CONFORME', raisons: (d.raisons || []).concat(qrReasons(d.operation, qr)) });
+        return Object.assign({ ref, source: 'EN_LIGNE', checkedAt, decision: op ? 'QR_PLUS_RECENT' : 'ABSENT_DU_CACHE' }, d);
+      } catch (e) { if (!e.network && !e.transient) throw e; }
+    }
+    if (needsServer && qr) return Object.assign(base, { etat: 'INDISPONIBLE', decision: 'QR_PLUS_RECENT_HORS_LIGNE', reason: 'Ce reçu semble plus récent que la dernière synchronisation. Connexion nécessaire pour le confirmer.' });
+    if (!copy) return Object.assign(base, { etat: 'INDISPONIBLE', decision: 'ABSENT_DU_CACHE_HORS_LIGNE', reason: 'Aucune copie locale n’est disponible et le serveur est inaccessible.' });
+    if (!op) return Object.assign(base, { etat: 'INDISPONIBLE', decision: 'ABSENT_DU_CACHE_HORS_LIGNE', reason: 'Reçu absent de la copie locale. Connexion nécessaire pour établir sa conformité.' });
+    const reasons = reasonsFor(op).concat(qrReasons(op, qr));
+    return Object.assign(base, { etat: reasons.length ? 'NON_CONFORME' : 'VALIDE', raisons: reasons, operation: op, decision: 'CACHE_LOCAL' });
   };
 
   /** Trace de contrôle (jamais une opération de perception). Un même reçu scanné moins de 30 s plus tôt sur cet appareil n'ajoute pas de ligne. */

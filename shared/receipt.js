@@ -8,7 +8,7 @@
 
   A.receipt = {
     /** Données du reçu à partir d'une opération (enrichie par le serveur ou créée localement). */
-    fromOp(op) { return { reference: op.id, agence: op.agence, numeroE: op.numeroE, dateE: op.dateE, dossier: op.dossier, montant: op.montant, dateOp: op.dateOp, heure: op.heure, qr: A.qrPayload(op.id) }; },
+    fromOp(op) { return { reference: op.id, agence: op.agence, numeroE: op.numeroE, dateE: op.dateE, dossier: op.dossier, montant: op.montant, dateOp: op.dateOp, heure: op.heure, qr: A.qrPayload(op) }; },
     fileName(r) { const [d, m, y] = String(r.dateOp).split('/'); return `ACCAD_PERCEPTION_${y}${m}${d}_${String(r.heure).replace(/:/g, '')}_${String(r.reference).replace(/[^A-Za-z0-9-]/g, '')}.pdf`; },
 
     draw(ctx, r, logo, matrix) {

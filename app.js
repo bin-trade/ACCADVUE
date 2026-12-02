@@ -5,6 +5,8 @@
   const $ = (id) => document.getElementById(id);
   const S = { data: null, view: 'synthese', f: { from: '', to: '', agence: '', type: '' }, q: { ops: '', ag: '', recus: '' }, audit: null, limit: { ops: 100, recus: 100 }, loading: false };
   const DASH_CACHE_KEY = 'accadp-dashboard-data-v1';
+  const syncMs = Math.max(15, Number(A.cfg.dashboardSyncSeconds) || 60) * 1000;
+  let nextSyncAt = Date.now() + syncMs;
   const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const FLAG = { DOUBLON_A_VERIFIER: 'Doublon possible', TARIF_A_VERIFIER: 'Tarif différent' };
   const sum = (list) => Math.round(list.reduce((t, o) => t + (Number(o.montant) || 0), 0) * 100) / 100;
@@ -58,7 +60,7 @@
       if (hasCopy) $('error').textContent = 'Synchronisation impossible. La dernière copie locale est affichée.';
       else $('error').textContent = A.configured() ? (e.message || 'Chargement impossible.') : 'Le service central n’est pas configuré (voir le guide de déploiement).';
       if (!S.data) $('updated').textContent = 'Aucune donnée chargée';
-    } finally { S.loading = false;
+    } finally { S.loading = false; nextSyncAt = Date.now() + syncMs; updateCountdown();
     }
   }
   function fillFilters() {
@@ -78,10 +80,15 @@
   function render() { if (!S.data) return; ({ synthese, operations, agences, recus, tarifs, controle })[S.view](); }
   function setView(v) { S.view = v; document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === v))); ['synthese', 'operations', 'agences', 'recus', 'tarifs', 'controle'].forEach((x) => { $('view-' + x).hidden = x !== v; }); $('filters').hidden = ['agences', 'tarifs', 'controle'].indexOf(v) !== -1; render(); }
 
-  function breakdown(rows, keyFn, labelFn) {
+  function breakdown(rows, keyFn, labelFn, denominator) {
     const m = new Map(); rows.forEach((o) => { const k = keyFn(o); const e = m.get(k) || { label: labelFn(o), n: 0, total: 0 }; e.n++; e.total += Number(o.montant) || 0; m.set(k, e); });
-    const list = Array.from(m.values()).sort((a, b) => b.total - a.total), max = list.length ? list[0].total : 0;
-    return list.map((e) => `<tr><td>${A.esc(e.label || '—')}</td><td class="num">${e.n}</td><td class="num">${A.esc(A.money(e.total))}</td><td><div class="bar"><span style="width:${max ? Math.round(e.total / max * 100) : 0}%"></span></div></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucune donnée</td></tr>';
+    const total = Number(denominator) || 0;
+    const list = Array.from(m.values()).sort((a, b) => {
+      const shareA = total ? a.total / total : 0;
+      const shareB = total ? b.total / total : 0;
+      return shareB - shareA || b.total - a.total || String(a.label).localeCompare(String(b.label), 'fr');
+    });
+    return list.map((e) => { const pct = total ? (e.total / total * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '0'; return `<tr><td>${A.esc(e.label || '—')}</td><td class="num">${e.n}</td><td class="num">${A.esc(A.money(e.total))}</td><td class="num share">${pct} %</td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">Aucune donnée</td></tr>';
   }
   const tbl = (head, body) => `<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 
@@ -89,16 +96,16 @@
     const all = filtered(), ok = confirmed(all), flagged = all.filter((o) => o.statut !== 'VALIDE');
     const keys = all.map((o) => A.dateKey(o.dateOp)).filter(Boolean).sort(), period = keys.length ? `${fmt(keys[0])} → ${fmt(keys[keys.length - 1])}` : '—';
     const days = new Map(); ok.forEach((o) => { const k = A.dateKey(o.dateOp); const e = days.get(k) || { n: 0, t: 0 }; e.n++; e.t += o.montant; days.set(k, e); });
-    const dayList = Array.from(days.entries()).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 14), dmax = Math.max(0, ...dayList.map((d) => d[1].t));
-    $('view-synthese').innerHTML = `<div class="kpis">
+    const dayList = Array.from(days.entries()).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 14), totalConfirmed = sum(ok);
+    $('view-synthese').innerHTML = `<div class="overview-heading"><div><p class="eyebrow">Lecture de l’activité</p><h2>Vue d’ensemble</h2><p>Une lecture structurée des perceptions confirmées, des contrôles à traiter et de la répartition des montants.</p></div><div class="overview-period"><small>Période affichée</small><strong>${A.esc(period)}</strong></div></div><div class="kpis">
       <div class="kpi"><small>Opérations confirmées</small><b>${ok.length}</b></div>
       <div class="kpi"><small>Contributions calculées</small><b>${A.esc(A.money(sum(ok)))}</b></div>
       <div class="kpi"><small>Période concernée</small><b style="font-size:20px">${A.esc(period)}</b></div>
       <div class="kpi"><small>À contrôler (hors totaux)</small><b>${flagged.length}</b>${flagged.length ? `<small>${A.esc(A.money(sum(flagged)))}</small>` : ''}</div></div>
       <div class="cols">
-        <div class="card"><h2>Par agence</h2>${tbl('<th>Agence</th><th class="num">Opérations</th><th class="num">Contributions</th><th></th>', breakdown(ok, (o) => o.idAgence, (o) => o.agence || o.idAgence))}</div>
-        <div class="card"><h2>Par type de dossier</h2>${tbl('<th>Type</th><th class="num">Opérations</th><th class="num">Contributions</th><th></th>', breakdown(ok, (o) => o.idDossier || o.dossier, (o) => o.dossier))}</div>
-        <div class="card"><h2>Par jour (14 derniers jours avec activité)</h2>${tbl('<th>Date</th><th class="num">Opérations</th><th class="num">Contributions</th><th></th>', dayList.map(([k, e]) => `<tr><td>${fmt(k)}</td><td class="num">${e.n}</td><td class="num">${A.esc(A.money(e.t))}</td><td><div class="bar"><span style="width:${dmax ? Math.round(e.t / dmax * 100) : 0}%"></span></div></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucune donnée</td></tr>')}</div>
+        <div class="card"><h2>Par agence</h2>${tbl('<th>Agence</th><th class="num">Opérations</th><th class="num">Montant perçu</th><th class="num">Part du total</th>', breakdown(ok, (o) => o.idAgence, (o) => o.agence || o.idAgence, totalConfirmed))}</div>
+        <div class="card"><h2>Par type de dossier</h2>${tbl('<th>Type</th><th class="num">Opérations</th><th class="num">Montant perçu</th><th class="num">Part du total</th>', breakdown(ok, (o) => o.idDossier || o.dossier, (o) => o.dossier, totalConfirmed))}</div>
+        <div class="card"><h2>Par jour (14 derniers jours avec activité)</h2>${tbl('<th>Date</th><th class="num">Opérations</th><th class="num">Montant perçu</th><th class="num">Part du total</th>', dayList.map(([k, e]) => { const pct = totalConfirmed ? (e.t / totalConfirmed * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '0'; return `<tr><td>${fmt(k)}</td><td class="num">${e.n}</td><td class="num">${A.esc(A.money(e.t))}</td><td class="num share">${pct} %</td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">Aucune donnée</td></tr>')}</div>
       </div>`;
   }
   const fmt = (k) => `${k.slice(6, 8)}/${k.slice(4, 6)}/${k.slice(0, 4)}`;
@@ -193,9 +200,13 @@
   bind('f-from', 'from'); bind('f-to', 'to'); bind('f-agence', 'agence'); bind('f-type', 'type');
   $('f-reset').onclick = () => { S.f = { from: '', to: '', agence: '', type: '' }; ['f-from', 'f-to', 'f-agence', 'f-type'].forEach((id) => { $(id).value = ''; }); render(); };
   $('btn-refresh').onclick = (e) => A.ui.run(e.currentTarget, 'Actualisation…', () => load(true));
+  function updateCountdown() {
+    const el = $('next-sync'); if (!el) return;
+    const seconds = Math.max(0, Math.ceil((nextSyncAt - Date.now()) / 1000));
+    el.textContent = `Prochaine synchro : ${seconds}s`;
+  }
   const cached = useDashboardCache();
-  const syncMs = Math.max(15, Number(A.cfg.dashboardSyncSeconds) || 60) * 1000;
-  setInterval(() => { if (document.visibilityState === 'visible' && A.net.online) load(false); }, syncMs);
+  setInterval(() => { updateCountdown(); if (Date.now() >= nextSyncAt && document.visibilityState === 'visible' && A.net.online) load(false); }, 1000);
   window.addEventListener('online', () => load(false));
   if (!cached || A.net.online) load(false);
   window.ACCAD_APP = { S, load, filtered, synthese };

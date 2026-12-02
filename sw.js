@@ -1,5 +1,5 @@
 /* ACCAD PERCEPTION — cache d'interface du dashboard. Les données sont conservées par l'application, pas dans le cache réseau. */
-const CACHE = 'accadp-dashboard-1.0.0';
+const CACHE = 'accadp-dashboard-1.1.3';
 const FILES = ['./', 'index.html', 'offline.html', 'manifest.json', 'app.js', 'dashboard.css', 'favicon.png',
   'shared/app.css', 'shared/config.js', 'shared/core.js', 'shared/assets/logo-accad.png',
   'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable-512.png'];

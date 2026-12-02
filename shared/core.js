@@ -3,6 +3,14 @@
   'use strict';
   const A = root.ACCAD = root.ACCAD || {};
   const CFG = A.cfg = root.ACCAD_CONFIG || {};
+  const THEME_KEY = 'accadpTheme';
+  const savedTheme = (() => { try { return root.localStorage.getItem(THEME_KEY); } catch (_) { return null; } })();
+  const applyTheme = (theme) => { const value = theme === 'dark' || theme === 'light' ? theme : 'system'; root.document.documentElement.dataset.theme = value; root.document.documentElement.style.colorScheme = value === 'system' ? '' : value; return value; };
+  let currentTheme = applyTheme(savedTheme || 'system');
+  const updateThemeButton = () => { const button = root.document.getElementById('btn-theme'); if (button) { button.textContent = currentTheme === 'dark' ? 'Mode clair' : 'Mode sombre'; button.setAttribute('aria-label', currentTheme === 'dark' ? 'Activer le mode clair' : 'Activer le mode sombre'); } };
+  A.theme = { get: () => currentTheme, set(theme) { currentTheme = applyTheme(theme); try { root.localStorage.setItem(THEME_KEY, currentTheme); } catch (_) {} updateThemeButton(); }, toggle() { this.set(currentTheme === 'dark' ? 'light' : 'dark'); } };
+  root.document.getElementById('btn-theme')?.addEventListener('click', () => A.theme.toggle());
+  updateThemeButton();
 
   /* ---------- Texte, dates, montants ---------- */
   A.up = (v) => String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ').trim().toUpperCase();
@@ -62,8 +70,17 @@
   const stamp = (d) => `${d.getFullYear()}${A.pad(d.getMonth() + 1)}${A.pad(d.getDate())}-${A.pad(d.getHours())}${A.pad(d.getMinutes())}${A.pad(d.getSeconds())}`;
   A.newOpId = (d = new Date()) => `AP-${A.deviceId()}-${stamp(d)}-${A.randomCode(6)}`;
   A.newVerifId = (d = new Date()) => `VF-${A.deviceId()}-${stamp(d)}-${A.randomCode(6)}`;
-  /** Le QR ne contient QUE la référence du reçu (aucune donnée modifiable ni sensible). */
-  A.qrPayload = (id) => A.up(id);
+  /** QR compact : marque ACCAD, référence, instant d'émission et empreinte du reçu. */
+  A.qrPayload = (op) => { const value = op && typeof op === 'object' ? op : { id: op }; let issuedAt = value.enregistreLe ? new Date(value.enregistreLe).getTime() : 0; const date = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(value.dateOp || '')); const time = /^(\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(value.heure || '')); if (!(issuedAt > 0) && date) issuedAt = new Date(Number(date[3]), Number(date[2]) - 1, Number(date[1]), time ? Number(time[1]) : 0, time ? Number(time[2]) : 0, time && time[3] ? Number(time[3]) : 0).getTime(); const fingerprint = value.empreinte || (value.id && value.idAgence ? A.fingerprint(value) : ''); return ['ACCAD', A.up(value.id), issuedAt > 0 ? issuedAt.toString(36).toUpperCase() : '', A.up(fingerprint)].join('|'); };
+  /** Décode uniquement le format QR produit par ACCAD PERCEPTION. */
+  A.parseQrPayload = (text) => {
+    const raw = String(text || '').trim();
+    const parts = raw.split('|').map((x) => x.trim());
+    if (parts.length !== 4 || A.up(parts[0]) !== 'ACCAD' || !A.OP_ID_RE.test(A.up(parts[1])) || !/^[0-9A-Z]+$/i.test(parts[2]) || !/^[0-9A-F]{12}$/.test(A.up(parts[3]))) return null;
+    const issuedAt = parseInt(parts[2], 36);
+    if (!Number.isFinite(issuedAt) || issuedAt <= 0) return null;
+    return { ref: A.up(parts[1]), issuedAt, fingerprint: A.up(parts[3]) };
+  };
   /** Extrait la référence d'un texte scanné ou saisi. Retourne '' si ce n'est pas une référence ACCAD PERCEPTION. */
   A.parseRef = (text) => { const m = A.OP_ID_FIND.exec(A.up(text).replace(/\s+/g, '')); return m ? m[0] : ''; };
 
