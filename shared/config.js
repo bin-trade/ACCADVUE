@@ -5,8 +5,8 @@ window.ACCAD_CONFIG = Object.freeze({
   appVersion: '1.0.0',
   // DÉCISION MÉTIER À CONFIRMER : le classeur ne précise pas la devise de la colonne PRIX.
   devise: 'USD',
-  // En-tête du reçu, repris du reçu ACCAD TRACE.
-  receiptHeader: ['RÉPUBLIQUE DÉMOCRATIQUE DU CONGO', 'Gouvernement provincial du Nord-Kivu', 'Projet de développement', 'Province-FEC-ACCAD'],
+  // En-tête propre à ACCAD PERCEPTION, sans référence institutionnelle externe.
+  receiptHeader: ['République démocratique du Congo', 'Province du Nord-Kivu', 'Contribution ACCAD', 'Bureau de Kasindi (617B)'],
   // Au-delà, la copie locale est signalée comme ancienne (vérification hors ligne).
   staleCopyHours: 24,
   dashboardSyncSeconds: 60
