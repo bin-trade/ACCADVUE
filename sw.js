@@ -1,8 +1,8 @@
 /* ACCAD PERCEPTION — cache d'interface du dashboard. Les données sont conservées par l'application, pas dans le cache réseau. */
 const CACHE = 'accadp-dashboard-1.0.0';
 const FILES = ['./', 'index.html', 'offline.html', 'manifest.json', 'app.js', 'dashboard.css', 'favicon.png',
-  '../shared/app.css', '../shared/config.js', '../shared/core.js', '../shared/assets/logo-accad.png',
-  '../perception/assets/icon-192.png', '../perception/assets/icon-512.png', '../perception/assets/icon-maskable-512.png'];
+  'shared/app.css', 'shared/config.js', 'shared/core.js', 'shared/assets/logo-accad.png',
+  'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable-512.png'];
 self.addEventListener('install', (event) => { self.skipWaiting(); event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES))); });
 self.addEventListener('activate', (event) => event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith('accadp-dashboard-') && key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (event) => {

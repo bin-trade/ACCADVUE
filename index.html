@@ -7,12 +7,12 @@
 <meta name="theme-color" content="#13294b">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.png">
-<link rel="stylesheet" href="../shared/app.css">
+<link rel="stylesheet" href="shared/app.css">
 <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
 <header class="app-header">
-  <div class="brand"><img src="../shared/assets/logo-accad.png" alt="" width="42" height="42"><div><strong>ACCAD PERCEPTION — Dashboard</strong><small id="updated">Chargement…</small></div></div>
+  <div class="brand"><img src="shared/assets/logo-accad.png" alt="" width="42" height="42"><div><strong>ACCAD PERCEPTION — Dashboard</strong><small id="updated">Chargement…</small></div></div>
   <div class="chips"><button id="btn-refresh" class="secondary small" type="button">Actualiser</button></div>
 </header>
 <div id="live" class="sr-only" aria-live="polite"></div>
@@ -46,8 +46,8 @@
 </main>
 <dialog id="dlg"><div id="dlg-body"></div><div class="row"><button id="dlg-close" type="button" class="secondary">Fermer</button></div></dialog>
 <div id="toasts" aria-live="polite"></div>
-<script src="../shared/config.js"></script>
-<script src="../shared/core.js"></script>
+<script src="shared/config.js"></script>
+<script src="shared/core.js"></script>
 <script src="app.js"></script>
 <script>
   if ('serviceWorker' in navigator) {
